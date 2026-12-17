@@ -161,7 +161,7 @@ func open(cfg Config) (*Stream, error) {
 		return nil, err
 	}
 	// NaN fails both comparisons, and would convert to an arbitrary int.
-	if !(rate >= 1 && rate <= maxRate) {
+	if !(rate >= minRate && rate <= maxRate) {
 		return nil, fmt.Errorf("mic: input device reports a rate of %v Hz", rate)
 	}
 	cfg, err = cfg.normalize(int(rate))
@@ -193,7 +193,7 @@ func open(cfg Config) (*Stream, error) {
 		forget()
 		return nil, osErr(what, st)
 	}
-	size := uint32(int(rate)/queueBufferPerSecond) * format.bytesPerFrame
+	size := uint32(max(1, int(rate)/queueBufferPerSecond)) * format.bytesPerFrame
 	for range queueBuffers {
 		var buf *queueBuffer
 		if st := audioQueueAllocateBuffer(s.aq, size, &buf); st != 0 {

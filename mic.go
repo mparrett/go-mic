@@ -27,6 +27,7 @@ var (
 const (
 	maxChannels      = 64
 	maxBufferSamples = 1 << 28 // frames × channels: 1 GiB of float32
+	minRate          = 1000    // Hz, below the 8 kHz of the slowest real devices
 	maxRate          = 1 << 20 // Hz, past the 768 kHz of the fastest interfaces
 )
 
@@ -101,8 +102,8 @@ func (s *Stream) Close() error {
 // that are negative or too large to allocate. A device rate of 0 would make
 // the default ring empty, and the ring divides by its length.
 func (c Config) normalize(rate int) (Config, error) {
-	if rate <= 0 || rate > maxRate {
-		return c, fmt.Errorf("mic: device rate %d Hz is outside 1..%d", rate, maxRate)
+	if rate < minRate || rate > maxRate {
+		return c, fmt.Errorf("mic: device rate %d Hz is outside %d..%d", rate, minRate, maxRate)
 	}
 	if c.Channels < 0 || c.Channels > maxChannels {
 		return c, fmt.Errorf("mic: Config.Channels %d is outside 0..%d", c.Channels, maxChannels)

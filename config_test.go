@@ -30,9 +30,17 @@ func TestConfigRejectsBadDimensions(t *testing.T) {
 }
 
 func TestConfigRejectsBadDeviceRates(t *testing.T) {
-	for _, rate := range []int{0, -48000, maxRate + 1} {
+	for _, rate := range []int{0, -48000, 8, minRate - 1, maxRate + 1} {
 		if _, err := (Config{}).normalize(rate); err == nil {
 			t.Errorf("rate %d: no error", rate)
+		}
+	}
+}
+
+func TestConfigAcceptsTheRateBounds(t *testing.T) {
+	for _, rate := range []int{minRate, 8000, 768000, maxRate} {
+		if _, err := (Config{}).normalize(rate); err != nil {
+			t.Errorf("rate %d: %v", rate, err)
 		}
 	}
 }
