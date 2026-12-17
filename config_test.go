@@ -1,6 +1,9 @@
 package mic
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 func TestConfigDefaults(t *testing.T) {
 	c, err := Config{}.normalize(48000)
@@ -14,7 +17,7 @@ func TestConfigRejectsBadDimensions(t *testing.T) {
 		{Channels: -1},
 		{Channels: maxChannels + 1},
 		{Buffer: -1},
-		{Channels: 2, Buffer: 1 << 62},
+		{Channels: 2, Buffer: math.MaxInt},
 		{Channels: 64, Buffer: maxBufferSamples/64 + 1},
 	} {
 		if _, err := c.normalize(48000); err == nil {
