@@ -1,5 +1,8 @@
 # go-mic
 
+[![CI](https://github.com/mparrett/go-mic/actions/workflows/ci.yml/badge.svg)](https://github.com/mparrett/go-mic/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/mparrett/go-mic.svg)](https://pkg.go.dev/github.com/mparrett/go-mic)
+
 Audio capture for Go without cgo, in shared mode: your program listens to the
 default input device while other applications keep using it, at whatever rate
 the system runs the device.
