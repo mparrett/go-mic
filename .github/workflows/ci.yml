@@ -1,13 +1,14 @@
 name: CI
 
-# Public-repo runners are free, macOS included; these just skip runs that
-# can't change the result.
+# Runs only for changes that can affect the result: Go code, the module, and
+# this workflow. Docs, images and the license skip it. Public-repo runners
+# are free, macOS included, but its queue is slow.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", LICENSE]
+    paths: ["**.go", go.mod, go.sum, .github/workflows/**]
   pull_request:
-    paths-ignore: ["**.md", LICENSE]
+    paths: ["**.go", go.mod, go.sum, .github/workflows/**]
 
 # A new push to a branch cancels its run still in progress.
 concurrency:
