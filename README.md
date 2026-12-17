@@ -22,7 +22,8 @@ for {
 It suits programs that want recent audio, such as visualizers, meters and
 games. `Read` never blocks, and a reader that falls behind loses the oldest
 frames (counted by `Overruns`) rather than stalling capture. Samples are
-float32 in [-1, 1].
+float32 in [-1, 1]. If capture fails after `Open`, `Err` says why, instead of
+`Read` just going quiet.
 
 For exact, unconverted capture instead (a fixed hardware rate, exclusive
 device access, unattended recorders), use
@@ -36,12 +37,13 @@ device access, unattended recorders), use
 | Linux | PulseAudio / PipeWire, pure Go | planned |
 | Windows | WASAPI shared mode | planned |
 
-Elsewhere `Open` returns `ErrUnsupported`. Capturing what the system plays
+Elsewhere, iOS included, `Open` returns `ErrUnsupported`. Capturing what the system plays
 (loopback) is not supported yet.
 
 On macOS the first capture prompts for microphone access for the app that
 launched the program, such as your terminal. Until access is granted, and
-after it is refused, macOS delivers silence rather than an error.
+after it is refused, macOS delivers silence rather than an error. Expect about half a second of silence after `Open` too, while the device
+starts.
 
 ## Try it
 

@@ -1,8 +1,9 @@
-//go:build darwin
+//go:build darwin && !ios
 
 package mic
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -12,14 +13,20 @@ import (
 func TestOpenCaptureAndCloseRepeatedly(t *testing.T) {
 	for i := range 3 {
 		s, err := Open(Config{Channels: 2})
+		if errors.Is(err, ErrNoDevice) {
+			t.Skip("no input device")
+		}
 		if err != nil {
-			t.Skipf("no capture here: %v", err)
+			t.Fatal(err)
 		}
 		time.Sleep(200 * time.Millisecond)
 		buf := make([]float32, s.Rate()*2)
 		n := s.Read(buf)
 		if n == 0 || s.Frames() == 0 {
 			t.Errorf("open %d: no frames after 200 ms at %d Hz", i, s.Rate())
+		}
+		if err := s.Err(); err != nil {
+			t.Errorf("open %d: capture failed: %v", i, err)
 		}
 		if err := s.Close(); err != nil {
 			t.Fatal(err)

@@ -1,4 +1,4 @@
-//go:build darwin
+//go:build darwin && !ios
 
 package mic
 
@@ -121,8 +121,13 @@ func onInput(userData uintptr, aq uintptr, buf *queueBuffer, _ uintptr, _ uint32
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.stopped {
-		audioQueueEnqueueBuffer(aq, buf, 0, 0)
+	if s.stopped {
+		return
+	}
+	// A buffer that fails to requeue leaves circulation; with all of them
+	// gone capture stops, and Err says why rather than Read going quiet.
+	if st := audioQueueEnqueueBuffer(aq, buf, 0, 0); st != 0 {
+		s.fail(osErr("AudioQueueEnqueueBuffer", st))
 	}
 }
 
@@ -134,7 +139,7 @@ func defaultInputRate() (float64, error) {
 		return 0, osErr("default input device", st)
 	}
 	if dev == 0 {
-		return 0, fmt.Errorf("mic: no input device")
+		return 0, ErrNoDevice
 	}
 	var rate float64
 	size = 8
@@ -153,7 +158,10 @@ func open(cfg Config) (*Stream, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg = cfg.normalize(int(rate))
+	cfg, err = cfg.normalize(int(rate))
+	if err != nil {
+		return nil, err
+	}
 	ch := uint32(cfg.Channels)
 	format := streamDescription{
 		sampleRate: rate, formatID: formatLinearPCM, formatFlags: flagIsFloat | flagIsPacked,
