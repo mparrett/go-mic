@@ -1,8 +1,6 @@
-<p align="center">
-  <img src=".github/logo.png" width="160" alt="The Go gopher at a microphone">
-</p>
-
 # go-mic
+
+<img align="right" width="140" src=".github/logo.png" alt="The Go gopher at a microphone">
 
 [![CI](https://github.com/mparrett/go-mic/actions/workflows/ci.yml/badge.svg)](https://github.com/mparrett/go-mic/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/mparrett/go-mic.svg)](https://pkg.go.dev/github.com/mparrett/go-mic)
