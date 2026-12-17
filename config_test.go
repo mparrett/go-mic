@@ -28,3 +28,11 @@ func TestConfigRejectsBadDimensions(t *testing.T) {
 		t.Errorf("largest allowed config rejected: %v", err)
 	}
 }
+
+func TestConfigRejectsBadDeviceRates(t *testing.T) {
+	for _, rate := range []int{0, -48000, maxRate + 1} {
+		if _, err := (Config{}).normalize(rate); err == nil {
+			t.Errorf("rate %d: no error", rate)
+		}
+	}
+}

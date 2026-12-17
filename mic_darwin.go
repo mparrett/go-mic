@@ -116,8 +116,10 @@ func onInput(userData uintptr, aq uintptr, buf *queueBuffer, _ uintptr, _ uint32
 	if s == nil {
 		return
 	}
-	if buf.size > 0 {
-		s.ring.write(unsafe.Slice((*float32)(buf.data), buf.size/4))
+	// The queue fills at most the capacity it was given; the cap guards the
+	// slice against a size that says otherwise.
+	if n := min(buf.size, buf.capacity) / 4; n > 0 {
+		s.ring.write(unsafe.Slice((*float32)(buf.data), n))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -157,6 +159,10 @@ func open(cfg Config) (*Stream, error) {
 	rate, err := defaultInputRate()
 	if err != nil {
 		return nil, err
+	}
+	// NaN fails both comparisons, and would convert to an arbitrary int.
+	if !(rate >= 1 && rate <= maxRate) {
+		return nil, fmt.Errorf("mic: input device reports a rate of %v Hz", rate)
 	}
 	cfg, err = cfg.normalize(int(rate))
 	if err != nil {
