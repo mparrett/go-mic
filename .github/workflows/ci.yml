@@ -1,14 +1,15 @@
 name: CI
 
-# Runs only for changes that can affect the result: Go code, the module, and
-# this workflow. Docs, images and the license skip it. Public-repo runners
-# are free, macOS included, but its queue is slow.
+# Docs, images and the license can't change a build or test result, so they
+# skip this workflow; anything else runs it, new file types included.
+# Public-repo runners are free, macOS included, but its queue is slow.
+# Security scanning is in security.yml, which runs for every change.
 on:
   push:
     branches: [main]
-    paths: ["**.go", go.mod, go.sum, .github/workflows/**]
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
   pull_request:
-    paths: ["**.go", go.mod, go.sum, .github/workflows/**]
+    paths-ignore: ["**.md", LICENSE, "**.png", "**.jpg", "**.gif", "**.svg"]
 
 # A new push to a branch cancels its run still in progress.
 concurrency:
@@ -59,24 +60,3 @@ jobs:
           # iOS can't link a program without cgo, so build the library alone.
           GOOS=ios GOARCH=arm64 go build .
 
-  security:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # gitleaks scans the whole history
-      # The current release, not go.mod's minimum: a library's users pick their
-      # own toolchain, so this reports what is reachable on a supported one.
-      - uses: actions/setup-go@v6
-        with:
-          go-version: stable
-      - name: govulncheck
-        # Installed first: GOOS here names the target scanned, and would
-        # otherwise also cross-build the tool itself.
-        run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          for os in darwin linux windows; do
-            GOOS=$os "$(go env GOPATH)/bin/govulncheck" ./... || exit 1
-          done
-      - name: gitleaks
-        run: go run github.com/zricethezav/gitleaks/v8@v8.27.2 git --redact --no-banner .
