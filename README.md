@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/logo.png" width="160" alt="The Go gopher at a microphone">
+</p>
+
 # go-mic
 
 [![CI](https://github.com/mparrett/go-mic/actions/workflows/ci.yml/badge.svg)](https://github.com/mparrett/go-mic/actions/workflows/ci.yml)
@@ -59,3 +63,9 @@ prints the input level for five seconds.
 ## Status
 
 Early: the API may change before v1.0.0.
+
+## Credits
+
+The Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/)
+and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
+the logo is a variant of it.
