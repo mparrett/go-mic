@@ -19,6 +19,8 @@ func newRing(frames, ch int) ring { return ring{buf: make([]float32, frames*ch),
 func (r *ring) frames() uint64 { return uint64(len(r.buf) / r.ch) }
 
 // write appends interleaved samples; a partial trailing frame is dropped.
+// Frames the reader has not consumed and the ring no longer holds count as
+// overrun here, when they are lost, so Overruns is current without a Read.
 func (r *ring) write(src []float32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -36,16 +38,16 @@ func (r *ring) write(src []float32) {
 		i += k
 		r.written += uint64(k)
 	}
+	if behind := r.written - r.consumed; behind > capf {
+		r.overrun += behind - capf
+		r.consumed = r.written - capf
+	}
 }
 
 func (r *ring) read(dst []float32) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	capf := r.frames()
-	if behind := r.written - r.consumed; behind > capf {
-		r.overrun += behind - capf
-		r.consumed = r.written - capf
-	}
 	n := min(r.written-r.consumed, uint64(len(dst)/r.ch))
 	for done := uint64(0); done < n; {
 		at := int(r.consumed%capf) * r.ch

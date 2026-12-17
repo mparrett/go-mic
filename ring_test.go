@@ -59,3 +59,22 @@ func TestRingStereoReadsWholeFrames(t *testing.T) {
 		t.Fatalf("read %d %v, want 4..9", n, dst)
 	}
 }
+
+func TestRingCountsOverrunsWithoutARead(t *testing.T) {
+	r := newRing(2, 1)
+	r.write(seq(0, 3))
+	if got := r.overrunFrames(); got != 1 {
+		t.Fatalf("overrun %d after 3 frames into 2, want 1", got)
+	}
+	r.write(seq(3, 5)) // one write larger than the ring
+	if got := r.overrunFrames(); got != 6 {
+		t.Fatalf("overrun %d, want 6", got)
+	}
+	dst := make([]float32, 4)
+	if n := r.read(dst); n != 2 || !slices.Equal(dst[:2], seq(6, 2)) {
+		t.Fatalf("read %d %v, want 6..7", n, dst[:n])
+	}
+	if got := r.overrunFrames(); got != 6 {
+		t.Fatalf("overrun %d after read, want still 6", got)
+	}
+}
