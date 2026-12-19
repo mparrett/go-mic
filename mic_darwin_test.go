@@ -8,13 +8,16 @@ import (
 	"time"
 )
 
-// Needs an input device; frames arrive (silent ones, without microphone
-// permission) whether or not access was granted.
+// Needs an input device and access that wasn't refused; frames arrive
+// (silent ones while the access prompt is undecided) once it opens.
 func TestOpenCaptureAndCloseRepeatedly(t *testing.T) {
 	for i := range 3 {
 		s, err := Open(Config{Channels: 2})
 		if errors.Is(err, ErrNoDevice) {
 			t.Skip("no input device")
+		}
+		if errors.Is(err, ErrPermissionDenied) {
+			t.Skip("microphone access refused for this process")
 		}
 		if err != nil {
 			t.Fatal(err)
