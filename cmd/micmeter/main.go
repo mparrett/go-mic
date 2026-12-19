@@ -50,7 +50,11 @@ func main() {
 	}
 	fmt.Printf("\n%d frames in %.1f s (%.0f/s), peak %.3f, %d overrun\n", total, *secs, float64(total) / *secs, peakAll, s.Overruns())
 	if err := s.Err(); err != nil {
-		fmt.Println(err)
+		// Nonzero, as when Open fails, so a script can tell a refused or
+		// failed capture from a quiet one.
+		fmt.Fprintln(os.Stderr, err)
+		s.Close() // os.Exit skips the deferred one
+		os.Exit(1)
 	} else if peakAll == 0 {
 		fmt.Println("all silence: is the input muted, the wrong device the default, or the access prompt still open?")
 	}
