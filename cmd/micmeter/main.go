@@ -49,7 +49,9 @@ func main() {
 		fmt.Printf("\r%6d frames  %6.1f dBFS  %-40s", n, db, strings.Repeat("#", bar))
 	}
 	fmt.Printf("\n%d frames in %.1f s (%.0f/s), peak %.3f, %d overrun\n", total, *secs, float64(total) / *secs, peakAll, s.Overruns())
-	if peakAll == 0 {
-		fmt.Println("all silence: on macOS, check System Settings > Privacy & Security > Microphone for this terminal")
+	if err := s.Err(); err != nil {
+		fmt.Println(err)
+	} else if peakAll == 0 {
+		fmt.Println("all silence: is the input muted, the wrong device the default, or the access prompt still open?")
 	}
 }

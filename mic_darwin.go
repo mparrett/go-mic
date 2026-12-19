@@ -16,7 +16,8 @@ import (
 //
 // The first Open from a process prompts for microphone access (TCC), granted
 // to the app that launched it, such as the terminal. Until it is granted, and
-// after it is refused, macOS delivers silence rather than an error.
+// after it is refused, macOS delivers silence rather than an error, so Open
+// and Err ask for the access state themselves: see permission_darwin.go.
 
 const (
 	formatLinearPCM = 0x6C70636D // 'lpcm'
@@ -156,6 +157,10 @@ func open(cfg Config) (*Stream, error) {
 	if err := load(); err != nil {
 		return nil, err
 	}
+	denied, pending := permissionCheck()
+	if denied != nil {
+		return nil, denied
+	}
 	rate, err := defaultInputRate()
 	if err != nil {
 		return nil, err
@@ -174,7 +179,7 @@ func open(cfg Config) (*Stream, error) {
 		bytesPerPacket: 4 * ch, framesPerPacket: 1, bytesPerFrame: 4 * ch,
 		channelsPerFrame: ch, bitsPerChannel: 32,
 	}
-	s := &darwinStream{Stream: &Stream{rate: int(rate), channels: cfg.Channels, ring: newRing(cfg.Buffer, cfg.Channels)}}
+	s := &darwinStream{Stream: &Stream{rate: int(rate), channels: cfg.Channels, ring: newRing(cfg.Buffer, cfg.Channels), pending: pending}}
 
 	streamsMu.Lock()
 	nextID++

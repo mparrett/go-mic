@@ -46,8 +46,10 @@ Elsewhere, iOS included, `Open` returns `ErrUnsupported`. Capturing what the sys
 (loopback) is not supported yet.
 
 On macOS the first capture prompts for microphone access for the app that
-launched the program, such as your terminal. Until access is granted, and
-after it is refused, macOS delivers silence rather than an error. Expect about half a second of silence after `Open` too, while the device
+launched the program, such as your terminal. macOS itself delivers silence
+until access is granted, so go-mic checks: `Open` returns
+`ErrPermissionDenied` once access was refused, and `Err` reports it if the
+user refuses the prompt `Open` raised. Expect about half a second of silence after `Open` too, while the device
 starts.
 
 ## Try it
