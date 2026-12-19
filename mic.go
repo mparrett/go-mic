@@ -20,6 +20,11 @@ var (
 	ErrUnsupported = errors.New("mic: audio capture is not supported on this platform")
 	// ErrNoDevice is returned by Open when the system has no input device.
 	ErrNoDevice = errors.New("mic: no input device")
+	// ErrPermissionDenied is returned by Open, or reported by Err, when the
+	// user or a policy refused this program microphone access. On macOS the
+	// grant belongs to the app that launched the program, such as the
+	// terminal: System Settings > Privacy & Security > Microphone.
+	ErrPermissionDenied = errors.New("mic: microphone access was refused (on macOS: System Settings > Privacy & Security > Microphone, for the app that launched this program)")
 )
 
 // Limits on Config, well past any real use; they keep the ring's size
@@ -54,6 +59,9 @@ type Stream struct {
 
 	errMu sync.Mutex
 	err   error
+	// pending, set by a backend while a permission prompt is open, reports
+	// a refusal, and done once the prompt is answered.
+	pending func() (err error, done bool)
 }
 
 // Rate is the frame rate of what Read returns.
@@ -75,11 +83,21 @@ func (s *Stream) Overruns() uint64 { return s.ring.overrunFrames() }
 func (s *Stream) Frames() uint64 { return s.ring.writtenFrames() }
 
 // Err reports a failure that stopped or degraded capture after Open, such as
-// the backend losing its buffers; nil while capture is healthy. Read keeps
-// returning what arrived before it.
+// the backend losing its buffers, or ErrPermissionDenied when the user
+// refuses the access prompt that Open raised; nil while capture is healthy.
+// Read keeps returning what arrived before it.
 func (s *Stream) Err() error {
 	s.errMu.Lock()
 	defer s.errMu.Unlock()
+	if s.err == nil && s.pending != nil {
+		err, done := s.pending()
+		if err != nil {
+			s.err = err
+		}
+		if done {
+			s.pending = nil
+		}
+	}
 	return s.err
 }
 
