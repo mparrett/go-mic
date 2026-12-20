@@ -52,6 +52,9 @@ jobs:
         run: CGO_ENABLED=1 go test -race -count=1 ./...
       - name: 32-bit
         run: GOARCH=386 go vet ./... && GOARCH=386 go test -count=1 ./...
+      # The browser backend's tests run in node, against a stand-in browser.
+      - name: js/wasm
+        run: GOOS=js GOARCH=wasm go test -exec="$(go env GOROOT)/lib/wasm/go_js_wasm_exec" -count=1 ./...
       - name: cross-build
         run: |
           for t in darwin/amd64 darwin/arm64 linux/arm64 windows/arm64; do

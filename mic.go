@@ -21,10 +21,11 @@ var (
 	// ErrNoDevice is returned by Open when the system has no input device.
 	ErrNoDevice = errors.New("mic: no input device")
 	// ErrPermissionDenied is returned by Open, or reported by Err, when the
-	// user or a policy refused this program microphone access. On macOS the
-	// grant belongs to the app that launched the program, such as the
-	// terminal: System Settings > Privacy & Security > Microphone.
-	ErrPermissionDenied = errors.New("mic: microphone access was refused (on macOS: System Settings > Privacy & Security > Microphone, for the app that launched this program)")
+	// user or a policy refused this program microphone access; match it with
+	// errors.Is, since a backend may wrap it with where to grant access. On
+	// macOS the grant belongs to the app that launched the program, such as
+	// the terminal; in a browser, to the page's origin.
+	ErrPermissionDenied = errors.New("mic: microphone access was refused")
 )
 
 // Limits on Config, well past any real use; they keep the ring's size
