@@ -40,7 +40,7 @@ device access, unattended recorders), use
 |---|---|---|
 | macOS | AudioQueue input via [purego](https://github.com/ebitengine/purego) | works |
 | Browser (js/wasm) | getUserMedia and an AudioWorklet | works |
-| Linux | PulseAudio / PipeWire, pure Go | planned |
+| Linux | ALSA's default device (PipeWire, PulseAudio or plain ALSA) via purego | works |
 | Windows | WASAPI shared mode | planned |
 
 Elsewhere, iOS included, `Open` returns `ErrUnsupported`. Capturing what the system plays
@@ -52,6 +52,13 @@ until access is granted, so go-mic checks: `Open` returns
 `ErrPermissionDenied` once access was refused, and `Err` reports it if the
 user refuses the prompt `Open` raised. Expect about half a second of silence after `Open` too, while the device
 starts.
+
+On Linux go-mic loads `libasound.so.2` at run time (alsa-lib, or `libasound2`
+on Debian and Ubuntu); without it `Open` returns `ErrUnsupported`. It
+captures from ALSA's default device at 48 kHz, which on a desktop is
+PipeWire or PulseAudio, so the sound server picks the microphone. Loading
+a library this way makes a Linux binary that uses go-mic link libc
+dynamically, so it isn't static.
 
 In a browser, `Open` returns at once: the permission prompt and the
 worklet load finish later, so `Frames` stays 0 until audio flows, and `Err`
