@@ -3,6 +3,7 @@
 package mic
 
 import (
+	"fmt"
 	"sync"
 	"time"
 	"unsafe"
@@ -67,6 +68,9 @@ func avAuthorization() (status int, ok bool) {
 
 func refused(status int) bool { return status == authDenied || status == authRestricted }
 
+// errRefused says where on macOS access is granted.
+var errRefused = fmt.Errorf("%w (System Settings > Privacy & Security > Microphone, for the app that launched this program)", ErrPermissionDenied)
+
 // permissionCheck is what Open does about access: an error when it was
 // refused, and otherwise, while the prompt is open, a check for Err.
 func permissionCheck() (error, func() (error, bool)) {
@@ -75,7 +79,7 @@ func permissionCheck() (error, func() (error, bool)) {
 		return nil, nil
 	}
 	if refused(status) {
-		return ErrPermissionDenied, nil
+		return errRefused, nil
 	}
 	var last time.Time
 	return nil, func() (error, bool) {
@@ -88,7 +92,7 @@ func permissionCheck() (error, func() (error, bool)) {
 		case !ok || status == authAuthorized:
 			return nil, true
 		case refused(status):
-			return ErrPermissionDenied, true
+			return errRefused, true
 		}
 		return nil, false
 	}

@@ -39,6 +39,7 @@ device access, unattended recorders), use
 | Platform | Backend | Status |
 |---|---|---|
 | macOS | AudioQueue input via [purego](https://github.com/ebitengine/purego) | works |
+| Browser (js/wasm) | getUserMedia and an AudioWorklet | works |
 | Linux | PulseAudio / PipeWire, pure Go | planned |
 | Windows | WASAPI shared mode | planned |
 
@@ -51,6 +52,14 @@ until access is granted, so go-mic checks: `Open` returns
 `ErrPermissionDenied` once access was refused, and `Err` reports it if the
 user refuses the prompt `Open` raised. Expect about half a second of silence after `Open` too, while the device
 starts.
+
+In a browser, `Open` returns at once: the permission prompt and the
+worklet load finish later, so `Frames` stays 0 until audio flows, and `Err`
+reports a refusal as `ErrPermissionDenied`. Frames arrive only while your
+program yields to the page (sleeps, waits on a channel, or returns from a
+callback, as a game's frame loop does). The page needs https or localhost,
+and no cross-origin isolation. The audio starts on the page's first click or
+key press if the browser holds it until a user gesture.
 
 ## Try it
 
