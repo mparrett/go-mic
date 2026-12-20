@@ -22,7 +22,8 @@ const fakeBrowser = `
   };
   globalThis.AudioContext = class {
     constructor() { this.sampleRate = 48000; this.state = 'suspended'; this.destination = new Node();
-      this.audioWorklet = { addModule: () => Promise.resolve() }; B.contexts.push(this); }
+      this.audioWorklet = { addModule: () => B.modFail ? Promise.reject(new Error('blocked by CSP')) : Promise.resolve() };
+      B.contexts.push(this); }
     createMediaStreamSource() { return new Node(); }
     createGain() { const g = new Node(); g.gain = {}; return g; }
     resume() { this.state = 'running'; return Promise.resolve(); }
@@ -126,6 +127,27 @@ func TestBrowserCloseDuringThePrompt(t *testing.T) {
 	if b.Get("stopped").Int() != 2 || b.Get("nodes").Length() != 0 {
 		t.Error("tracks granted after Close were kept")
 	}
+}
+
+// The worklet fails to load, and access is granted afterwards: Err reports
+// the failure and the late tracks are stopped, not left recording.
+func TestBrowserWorkletFailureStopsLateTracks(t *testing.T) {
+	b := fake(t)
+	b.Set("modFail", true)
+	s, err := Open(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	yield()
+	if s.Err() == nil {
+		t.Fatal("no error after the worklet failed to load")
+	}
+	b.Get("gum").Call("res", b.Call("stream"))
+	yield()
+	if b.Get("stopped").Int() != 2 {
+		t.Errorf("%d of 2 late tracks stopped", b.Get("stopped").Int())
+	}
+	s.Close()
 }
 
 func TestBrowserWithoutMediaDevices(t *testing.T) {

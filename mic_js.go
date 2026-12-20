@@ -129,6 +129,22 @@ func open(cfg Config) (*Stream, error) {
 		"noiseSuppression": false,
 		"autoGainControl":  false,
 	}})
+	// The stream is recorded as soon as it is granted, whatever the worklet
+	// does: Promise.all below rejects as soon as addModule does, which can be
+	// before or after the grant, and teardown must still stop the tracks.
+	var granted js.Func
+	granted = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		defer func() { go granted.Release() }()
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.closed {
+			stopTracks(args[0]) // granted after Close or a failure
+		} else {
+			s.media = args[0]
+		}
+		return nil
+	})
+	media.Call("then", granted, js.Global().Get("Function").Get("prototype"))
 	// Exactly one of ok and fail runs. Close doesn't release them, since the
 	// promise may settle after it; whichever runs releases both.
 	var ok, fail js.Func
@@ -156,8 +172,7 @@ func (s *browserStream) connect(media js.Value, channels int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
-		stopTracks(media) // granted after Close: the tracks are still ours
-		return
+		return // granted, above, stopped the tracks
 	}
 	s.media = media
 	defer func() {
