@@ -37,6 +37,28 @@ jobs:
       # The macOS capture test skips when the runner has no input device.
       - run: go test -count=1 ./...
 
+  # The Linux backend against real libasound: ALSA's file plugin stands in
+  # for a microphone, feeding a 440 Hz tone at amplitude 0.5 (RMS 0.3536)
+  # through the default capture device.
+  alsa:
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: A tone as the default capture device
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2t64 || sudo apt-get install -y -qq libasound2
+          python3 -c "import math, struct; open('/tmp/tone.raw', 'wb').write(b''.join(struct.pack('<f', 0.5 * math.sin(2 * math.pi * 440 * i / 48000)) for i in range(48000 * 10)))"
+          printf 'pcm.!default {\n type file\n slave.pcm "null"\n file "/dev/null"\n infile "/tmp/tone.raw"\n format "raw"\n}\n' > ~/.asoundrc
+      - run: go test -count=1 -run TestALSACapture -v .
+        env:
+          GO_MIC_TEST_TONE_RMS: "0.3536"
+
   checks:
     runs-on: ubuntu-latest
     env:
