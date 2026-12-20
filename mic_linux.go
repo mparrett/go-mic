@@ -27,6 +27,7 @@ const (
 	pcmStreamCapture    = 1
 	pcmNonblock         = 1
 	pcmFormatFloatLE    = 14
+	pcmStatePrepared    = 2 // SND_PCM_STATE_PREPARED
 	pcmAccessRWInter    = 3
 	alsaRate            = 48000  // what PipeWire and PulseAudio run at by default
 	alsaLatencyUs       = 100000 // the device buffer: 100 ms
@@ -56,6 +57,7 @@ var (
 	sndPcmReadi     func(pcm uintptr, buf unsafe.Pointer, frames uint) int // snd_pcm_sframes_t is a C long
 	sndPcmRecover   func(pcm uintptr, err, silent int32) int32
 	sndPcmClose     func(pcm uintptr) int32
+	sndPcmState     func(pcm uintptr) int32
 	sndStrerror     func(err int32) string
 )
 
@@ -73,6 +75,7 @@ func loadALSA() error {
 		purego.RegisterLibFunc(&sndPcmReadi, lib, "snd_pcm_readi")
 		purego.RegisterLibFunc(&sndPcmRecover, lib, "snd_pcm_recover")
 		purego.RegisterLibFunc(&sndPcmClose, lib, "snd_pcm_close")
+		purego.RegisterLibFunc(&sndPcmState, lib, "snd_pcm_state")
 		purego.RegisterLibFunc(&sndStrerror, lib, "snd_strerror")
 	})
 	return alsaErr
@@ -159,6 +162,12 @@ func recoverALSA(s *Stream, pcm uintptr, code int32) bool {
 	if st := sndPcmRecover(pcm, code, 1); st < 0 {
 		s.fail(alsaError("recover capture", st))
 		return false
+	}
+	// After an overrun recover leaves the stream PREPARED, and capture must
+	// be started again. After a suspend it may have resumed the stream to
+	// RUNNING, where start would fail.
+	if sndPcmState(pcm) != pcmStatePrepared {
+		return true
 	}
 	if st := sndPcmStart(pcm); st < 0 {
 		s.fail(alsaError("restart capture", st))

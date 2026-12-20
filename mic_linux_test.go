@@ -14,7 +14,9 @@ import (
 // Captures from ALSA's default device. With no libasound or no device it
 // skips, unless GO_MIC_TEST_TONE_RMS is set: CI points the default device at
 // ALSA's file plugin playing a tone, and the test then requires the backend
-// to deliver it at that RMS.
+// to deliver it at that RMS. That device has no clock (its slave is ALSA's
+// null device), so it delivers far faster than real time, and only the
+// level is checked, not the frame count.
 func TestALSACapture(t *testing.T) {
 	want := os.Getenv("GO_MIC_TEST_TONE_RMS")
 	s, err := Open(Config{})
