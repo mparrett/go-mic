@@ -3,6 +3,7 @@
 package mic
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"syscall/js"
@@ -77,6 +78,7 @@ type browserStream struct {
 	mute    js.Value
 	onData  js.Func
 	resume  js.Func
+	onEnded js.Func
 	scratch []float32
 }
 
@@ -112,6 +114,7 @@ func open(cfg Config) (*Stream, error) {
 		}
 		return nil
 	})
+	s.onEnded = js.FuncOf(s.ended)
 	if doc := g.Get("document"); !doc.IsUndefined() {
 		for _, ev := range gestureEvents {
 			doc.Call("addEventListener", ev, s.resume, true)
@@ -141,6 +144,7 @@ func open(cfg Config) (*Stream, error) {
 			stopTracks(args[0]) // granted after Close or a failure
 		} else {
 			s.media = args[0]
+			eachTrack(s.media, func(t js.Value) { t.Call("addEventListener", "ended", s.onEnded) })
 		}
 		return nil
 	})
@@ -257,6 +261,22 @@ func (s *browserStream) receive(_ js.Value, args []js.Value) any {
 	return nil
 }
 
+// errEnded reports a track the browser ended; stop() doesn't fire the event.
+var errEnded = errors.New("mic: the microphone was disconnected or its access was revoked")
+
+// ended is a microphone track's ended event: the device went away or the
+// user revoked access. The context keeps running, so without this Read
+// would just go quiet.
+func (s *browserStream) ended(js.Value, []js.Value) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.closed {
+		s.fail(errEnded)
+		s.teardown()
+	}
+	return nil
+}
+
 func (s *browserStream) close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -283,6 +303,7 @@ func (s *browserStream) teardown() {
 		s.mute.Call("disconnect")
 	}
 	if !s.media.IsUndefined() {
+		eachTrack(s.media, func(t js.Value) { t.Call("removeEventListener", "ended", s.onEnded) })
 		stopTracks(s.media)
 	}
 	if doc := js.Global().Get("document"); !doc.IsUndefined() {
@@ -293,13 +314,18 @@ func (s *browserStream) teardown() {
 	closeContext(s.ctx)
 	s.onData.Release()
 	s.resume.Release()
+	s.onEnded.Release()
+}
+
+func eachTrack(media js.Value, f func(track js.Value)) {
+	tracks := media.Call("getTracks")
+	for i := range tracks.Length() {
+		f(tracks.Index(i))
+	}
 }
 
 func stopTracks(media js.Value) {
-	tracks := media.Call("getTracks")
-	for i := range tracks.Length() {
-		tracks.Index(i).Call("stop")
-	}
+	eachTrack(media, func(t js.Value) { t.Call("stop") })
 }
 
 func closeContext(ctx js.Value) {

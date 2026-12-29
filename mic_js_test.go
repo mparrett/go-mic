@@ -22,15 +22,17 @@ const fakeBrowser = `
   };
   globalThis.AudioContext = class {
     constructor() { this.sampleRate = 48000; this.state = 'suspended'; this.destination = new Node();
-      this.audioWorklet = { addModule: () => B.modFail ? Promise.reject(new Error('blocked by CSP')) : Promise.resolve() };
+      this.audioWorklet = { addModule: () => B.modPending ? new Promise(() => {}) : B.modFail ? Promise.reject(new Error('blocked by CSP')) : Promise.resolve() };
       B.contexts.push(this); }
     createMediaStreamSource() { return new Node(); }
     createGain() { const g = new Node(); g.gain = {}; return g; }
     resume() { this.state = 'running'; return Promise.resolve(); }
     close() { this.state = 'closed'; return Promise.resolve(); }
   };
-  const track = () => ({ stop() { B.stopped++; } });
-  B.stream = () => ({ getTracks: () => [track(), track()] });
+  class Track extends EventTarget { stop() { B.stopped++; } }
+  B.stream = () => { const tracks = [new Track(), new Track()]; return { getTracks: () => tracks }; };
+  // The browser ends a track, as on an unplug, from the event loop.
+  B.end = (stream) => setTimeout(() => { for (const t of stream.getTracks()) t.dispatchEvent(new Event('ended')); }, 0);
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { mediaDevices: {
     getUserMedia: () => new Promise((res, rej) => { B.gum = { res, rej }; }) } } });
   globalThis.document = { addEventListener: (e, f) => B.listeners.add(f), removeEventListener: (e, f) => B.listeners.delete(f) };
@@ -148,6 +150,46 @@ func TestBrowserWorkletFailureStopsLateTracks(t *testing.T) {
 		t.Errorf("%d of 2 late tracks stopped", b.Get("stopped").Int())
 	}
 	s.Close()
+}
+
+// The device goes away, during capture or before the worklet has loaded: Err
+// says so, everything is released, and what had arrived can still be read.
+func TestBrowserTrackEndedReachesErr(t *testing.T) {
+	for _, loaded := range []bool{true, false} {
+		b := fake(t)
+		b.Set("modPending", !loaded)
+		s, err := Open(Config{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream := b.Call("stream")
+		b.Get("gum").Call("res", stream)
+		yield()
+		want := 0
+		if loaded {
+			b.Call("deliver", []any{0.5, 0.25})
+			yield()
+			want = 2
+		}
+		if err := s.Err(); err != nil {
+			t.Fatalf("loaded %v: Err before the track ended: %v", loaded, err)
+		}
+		b.Call("end", stream)
+		yield()
+		if err := s.Err(); !errors.Is(err, errEnded) {
+			t.Errorf("loaded %v: Err = %v, want errEnded", loaded, err)
+		}
+		if n := s.Read(make([]float32, 8)); n != want {
+			t.Errorf("loaded %v: Read %d frames after the end, want %d", loaded, n, want)
+		}
+		if b.Get("stopped").Int() != 2 || b.Get("listeners").Get("size").Int() != 0 ||
+			b.Get("contexts").Index(0).Get("state").String() != "closed" {
+			t.Errorf("loaded %v: the ended capture was not released", loaded)
+		}
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}
 }
 
 func TestBrowserWithoutMediaDevices(t *testing.T) {
